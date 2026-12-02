@@ -1,7 +1,7 @@
 import {
-  ArrowDown, ArrowUp, ChevronLeft, ChevronRight, RefreshCw, Search, Star, X,
+  ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Moon, RefreshCw, Search, Star, Sun, X,
 } from 'lucide-solid';
-import { For, Show, batch, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
+import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { Sparkline } from './MarketVisuals';
 import { change, compact, dateTime, fetchCoins, fetchOverview, finite, integer, marketSnapshot, price, tone } from './market';
 import type { Coin } from './market';
@@ -28,6 +28,23 @@ const feedNotices = {
   'coins-stale': 'Could not refresh asset prices. Showing last available listings.',
   'overview-stale': 'Could not refresh global stats. Showing last available totals.',
 };
+
+const themeKey = 'coinframe-theme';
+
+function readTheme(): 'light' | 'dark' {
+  try {
+    const saved = localStorage.getItem(themeKey);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {}
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
+function applyTheme(theme: 'light' | 'dark') {
+  document.documentElement.setAttribute('data-theme', theme);
+  document.documentElement.style.colorScheme = theme;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) meta.content = theme === 'light' ? '#ffffff' : '#0a0b0d';
+}
 
 function readWatchlist(): string[] {
   try {
@@ -59,6 +76,13 @@ export default function App() {
   const [query, setQuery] = createSignal('');
   const [sort, setSort] = createSignal<Sort>(rankSort);
   const [page, setPage] = createSignal(1);
+  const [theme, setTheme] = createSignal<'light' | 'dark'>(readTheme());
+  let explicitTheme = false;
+
+  createEffect(() => {
+    applyTheme(theme());
+  });
+
   let searchInput!: HTMLInputElement;
   let listingsHeading!: HTMLHeadingElement;
 
@@ -167,6 +191,19 @@ export default function App() {
     if (view() === 'watchlist' && removing && !target.isConnected) listingsHeading.focus({ preventScroll: true });
   }
 
+  function toggleTheme() {
+    explicitTheme = true;
+    setTheme((previous) => {
+      const next = previous === 'light' ? 'dark' : 'light';
+      try {
+        localStorage.setItem(themeKey, next);
+      } catch {
+        // Theme still works in this tab if storage is disabled.
+      }
+      return next;
+    });
+  }
+
   function SortHeader(props: { sortKey: SortKey; label: string; class?: string }) {
     const active = () => sort().key === props.sortKey;
     return (
@@ -232,6 +269,15 @@ export default function App() {
               onClick={() => void refresh()}
             >
               <RefreshCw size={14} classList={{ spin: feed() === 'refreshing' }} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="icon-button"
+              aria-label={theme() === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              title={theme() === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              onClick={() => toggleTheme()}
+            >
+              {theme() === 'light' ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
             </button>
           </div>
         </div>
